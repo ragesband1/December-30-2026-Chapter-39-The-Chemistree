@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Chemistree: Chronicle of Buenaventure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+    :root {
+      --bg-dark: #050d0d;
+      --panel-bg: rgba(7, 22, 20, 0.86);
+      --emerald-glow: #10b981;
+      --ocean-cyan: #22d3ee;
+      --pride-crimson: #f43f5e;
+      --gold-wisdom: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: #ecfdf5;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .rainbow-border {
+      background: linear-gradient(90deg, #10b981, #22d3ee, #818cf8, #f472b6, #fbbf24, #10b981);
+      background-size: 300% 100%;
+      animation: rainbowShift 8s linear infinite;
+    }
+
+    @keyframes rainbowShift {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 300% 50%; }
+    }
+
+    .glass-panel {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 14px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+    }
+
+    .floating-dmg {
+      position: fixed;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 16px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+      transform: translate(-50%, -50%);
+      animation: dmgFloat 0.95s ease-out forwards;
+      z-index: 60;
+    }
+
+    @keyframes dmgFloat {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.9); }
+      40% { opacity: 1; transform: translate(-50%, -95%) scale(1.18); }
+      100% { opacity: 0; transform: translate(-50%, -145%) scale(0.85); }
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(16, 185, 129, 0.45);
+      border-radius: 999px;
+    }
+
+    #minimap-canvas {
+      width: 156px;
+      height: 156px;
+      border-radius: 12px;
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(2, 12, 15, 0.9);
+    }
+  </style>
+</head>
+<body>
+  <!-- Main 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Floating Damage / Combat Popups Container -->
+  <div id="damage-layer"></div>
+
+  <!-- Start / Title Overlay -->
+  <div id="start-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-panel max-w-2xl w-full p-6 sm:p-8 relative overflow-hidden">
+      <div class="rainbow-border h-1.5 w-full absolute top-0 left-0"></div>
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          3D Action-RPG • Three.js Rigged Edition
+        </span>
+        <span class="text-xs text-cyan-300/80 font-medium">By Dr. Allan Peter Mangrove &amp; The Rages Band</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-200 to-amber-300 mb-2">
+        The Chemistree
+      </h1>
+      <p class="text-sm sm:text-base text-emerald-100/90 font-semibold mb-3">
+        Chronicle of Buenaventure: Chemistrical Lawn vs. The Pride of Deforestation
+      </p>
+      <p class="text-xs sm:text-sm text-emerald-200/75 leading-relaxed mb-5">
+        Play as <strong class="text-emerald-300">Archborne</strong>, Guardian of Chemistrical Lawn, defending the convergence river against <strong class="text-rose-400">Milton, Archon of Pride</strong>. Plant wisdom saplings, recycle paper scrolls, master Hydro-Harmony skills, and survive the rising monsoon tidal wave.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6 text-xs">
+        <div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/25">
+          <div class="font-bold text-emerald-300 mb-1">Controls &amp; Camera</div>
+          <div class="text-emerald-100/80 space-y-0.5">
+            <div>WASD / Arrows: Move • Space: Jump</div>
+            <div>Drag Mouse: Orbit • V: 3rd/1st Person</div>
+            <div>Left-Click / F: Combo Strike • Q: Root Pulse</div>
+            <div>E: Interact / Plant • M: Toggle Map</div>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/25">
+          <div class="font-bold text-cyan-300 mb-1">AI Voice &amp; Audio Engine</div>
+          <div class="text-cyan-100/80 space-y-0.5">
+            <div>Procedural Web Audio SFX &amp; Monsoon Synth</div>
+            <div>Web Speech API: Asian Guardian &amp; Dr. Doom Voices</div>
+            <div>Full 8-Part Rig Architecture Inspector</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button id="btn-start-game" class="flex-1 py-3.5 px-6 rounded-xl font-extrabold text-sm sm:text-base text-slate-950 bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-emerald-500/25 cursor-pointer">
+          Enter The Chemistree (Unlock Audio)
+        </button>
+        <button id="btn-mute-start" class="py-3.5 px-4 rounded-xl font-semibold text-sm bg-white/10 hover:bg-white/15 border border-white/15 cursor-pointer">
+          Muted Start
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <div id="hud-top" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-3 pointer-events-none">
+    <!-- Left: Player Stats & Bars -->
+    <div class="glass-panel p-3 w-full sm:w-80 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-300" id="hud-player-title">
+            Archborne • Lv.1 Wisdom Warden
+          </div>
+          <div class="text-[11px] text-cyan-200/75" id="hud-zone-label">
+            Zone: Chemistrical Lawn (Convergence)
+          </div>
+        </div>
+        <span id="hud-view-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-cyan-500/20 text-cyan-200 border border-cyan-400/30">
+          3RD PERSON
+        </span>
+      </div>
+
+      <!-- HP -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+          <span class="text-emerald-300">Vitality (HP)</span>
+          <span id="hp-text">150 / 150</span>
+        </div>
+        <div class="h-2 rounded-full bg-black/60 overflow-hidden">
+          <div id="hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Stamina & Mana -->
+      <div class="grid grid-cols-2 gap-2 mb-1.5">
+        <div>
+          <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+            <span class="text-amber-300">Stamina</span>
+            <span id="stamina-text">100</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-black/60 overflow-hidden">
+            <div id="stamina-bar" class="h-full bg-amber-400 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+            <span class="text-cyan-300">Hydro-Faith</span>
+            <span id="mana-text">100</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-black/60 overflow-hidden">
+            <div id="mana-bar" class="h-full bg-cyan-400 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monsoon / Flood Meter -->
+      <div>
+        <div class="flex justify-between text-[10px] font-semibold mb-0.5">
+          <span class="text-rose-300">Monsoon Tidal Surge</span>
+          <span id="flood-text">18% (Safe)</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-black/60 overflow-hidden">
+          <div id="flood-bar" class="h-full bg-gradient-to-r from-cyan-400 via-indigo-400 to-rose-500 transition-all duration-200" style="width:18%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Boss Bar (shown when Milton is engaged/near) -->
+    <div id="boss-hud" class="glass-panel px-4 py-2.5 w-full sm:w-96 hidden pointer-events-auto border-rose-500/40">
+      <div class="flex items-center justify-between text-xs font-extrabold mb-1">
+        <span class="text-rose-300" id="boss-name">Milton, Archon of Pride</span>
+        <span class="text-rose-200" id="boss-phase">Phase I</span>
+      </div>
+      <div class="h-2.5 rounded-full bg-black/70 overflow-hidden border border-rose-500/30">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-red-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Right: Mini-map & Quick Action Buttons -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div id="minimap-wrap" class="glass-panel p-1.5">
+        <canvas id="minimap-canvas" width="156" height="156"></canvas>
+        <div class="flex justify-between text-[9px] text-emerald-200/75 px-1 mt-0.5">
+          <span>Lawn</span>
+          <span>River</span>
+          <span>Buenaventure</span>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-1.5 max-w-[260px]">
+        <button data-panel="quests" class="panel-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-950/90 hover:bg-emerald-800/80 border border-emerald-400/35 cursor-pointer">Quests</button>
+        <button data-panel="inventory" class="panel-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-950/90 hover:bg-emerald-800/80 border border-emerald-400/35 cursor-pointer">Bag</button>
+        <button data-panel="skills" class="panel-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-950/90 hover:bg-emerald-800/80 border border-emerald-400/35 cursor-pointer">Skills</button>
+        <button data-panel="rig" class="panel-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-cyan-950/90 hover:bg-cyan-800/80 border border-cyan-400/35 cursor-pointer">Rig Lab</button>
+        <button data-panel="audio" class="panel-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-950/90 hover:bg-indigo-800/80 border border-indigo-400/35 cursor-pointer">Voice/SFX</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsible Side Panel -->
+  <div id="side-panel" class="fixed top-36 right-3 z-30 w-[calc(100vw-24px)] sm:w-96 max-h-[58vh] glass-panel p-4 hidden flex-col overflow-hidden">
+    <div class="flex items-center justify-between pb-2 mb-3 border-b border-emerald-500/25">
+      <h2 id="panel-title" class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">Panel</h2>
+      <button id="btn-close-panel" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">✕</button>
+    </div>
+    <div id="panel-content" class="overflow-y-auto custom-scroll pr-1 text-xs space-y-2.5"></div>
+  </div>
+
+  <!-- Dialogue Modal -->
+  <div id="dialogue-modal" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[calc(100vw-24px)] max-w-2xl glass-panel p-4 hidden border-amber-400/40">
+    <div class="flex items-center justify-between mb-1.5">
+      <div class="flex items-center gap-2">
+        <span id="dialogue-speaker" class="text-sm font-black text-amber-300">Elder Mangrove</span>
+        <span id="dialogue-voice-tag" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-200">Asian Guardian Voice</span>
+      </div>
+      <div class="flex gap-1.5">
+        <button id="btn-replay-voice" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 cursor-pointer">Speak</button>
+        <button id="btn-close-dialogue" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white/10 hover:bg-white/20 cursor-pointer">Close</button>
+      </div>
+    </div>
+    <p id="dialogue-text" class="text-sm text-emerald-50 leading-relaxed"></p>
+  </div>
+
+  <!-- Bottom Action Bar & Interaction Prompt -->
+  <div class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 w-full max-w-xl px-3 pointer-events-none">
+    <div id="interact-prompt" class="glass-panel px-3.5 py-1.5 text-xs font-bold text-amber-200 border-amber-400/40 hidden">
+      Press [E] to Interact
+    </div>
+
+    <div class="glass-panel px-3 py-2 flex items-center justify-center gap-2 pointer-events-auto">
+      <button id="btn-attack" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 cursor-pointer">
+        Strike [LMB/F]
+      </button>
+      <button id="btn-skill" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/40 cursor-pointer">
+        Root Pulse [Q]
+      </button>
+      <button id="btn-interact" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 cursor-pointer">
+        Act / Plant [E]
+      </button>
+      <button id="btn-view" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-500/25 hover:bg-indigo-500/40 border border-indigo-400/40 cursor-pointer">
+        Camera [V]
+      </button>
+      <button id="btn-heal" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-lime-500/25 hover:bg-lime-500/40 border border-lime-400/40 cursor-pointer">
+        Tonic [1]
+      </button>
+    </div>
+  </div>
+
+  <!-- Game Over / Victory Modal -->
+  <div id="end-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-panel max-w-md w-full p-6 text-center">
+      <h2 id="end-title" class="text-2xl font-black text-emerald-300 mb-2">Chronicle Complete</h2>
+      <p id="end-summary" class="text-sm text-emerald-100/85 mb-5"></p>
+      <button id="btn-restart" class="w-full py-3 rounded-xl font-extrabold text-slate-950 bg-gradient-to-r from-emerald-400 to-cyan-300 cursor-pointer">
+        Restart Chronicle
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. AUDIO & AI VOICE ENGINE (Web Audio API + Web Speech API)
+      // =========================================================================
+      const AudioEngine = {
+        ctx: null,
+        muted: false,
+        musicEnabled: true,
+        voiceProfile: 'asian', // 'asian' | 'doom'
+        masterGain: null,
+        musicTimer: null,
+        lastSpeech: '',
+        lastSpeaker: 'Elder Mangrove',
+
+        init() {
+          try {
+            if (!this.ctx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this.masterGain = this.ctx.createGain();
+              this.masterGain.gain.value = this.muted ? 0 : 0.45;
+              this.masterGain.connect(this.ctx.destination);
+              this.startAmbientLoop();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+          } catch (e) {
+            console.warn('Web Audio unavailable:', e);
+          }
+        },
+
+        setMuted(m) {
+          this.muted = !!m;
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 0.45, this.ctx.currentTime, 0.05);
+          }
+        },
+
+        startAmbientLoop() {
+          if (this.musicTimer) clearInterval(this.musicTimer);
+          const scale = [130.81, 146.83, 164.81, 196.0, 220.0, 261.63]; // C3 pentatonic hydro-harmony
+          let step = 0;
+          this.musicTimer = setInterval(() => {
+            if (!this.ctx || this.muted || !this.musicEnabled || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = step % 4 === 0 ? 'sine' : 'triangle';
+            const freq = scale[step % scale.length] * (step % 8 === 0 ? 0.5 : 1);
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 1.7);
+            step++;
+          }, 1500);
+        },
+
+        playTone(freq, type, duration, volume = 0.22, slideTo = null) {
+          if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        },
+
+        sfxStep(wet = false) {
+          this.playTone(wet ? 260 : 135, wet ? 'sine' : 'triangle', 0.08, wet ? 0.14 : 0.09, wet ? 410 : 65);
+        },
+        sfxSwing() {
+          this.playTone(320, 'sawtooth', 0.16, 0.14, 95);
+        },
+        sfxHit(crit = false) {
+          this.playTone(crit ? 620 : 210, 'square', 0.14, crit ? 0.24 : 0.18, 55);
+        },
+        sfxSkill() {
+          this.playTone(180, 'sine', 0.55, 0.26, 540);
+          setTimeout(() => this.playTone(390, 'triangle', 0.45, 0.18, 780), 90);
+        },
+        sfxPlant() {
+          this.playTone(330, 'sine', 0.25, 0.18, 660);
+        },
+        sfxLevelUp() {
+          [440, 554.37, 659.25, 880].forEach((f, i) => {
+            setTimeout(() => this.playTone(f, 'triangle', 0.35, 0.2), i * 95);
+          });
+        },
+
+        speak(text, persona = null) {
+          this.lastSpeech = text;
+          const mode = persona || this.voiceProfile;
+          this.lastSpeaker = mode === 'doom' ? 'Dr. Doom / Milton Persona' : 'Asian Guardian Persona';
+          if (this.muted || !('speechSynthesis' in window)) return;
+          try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            const voices = window.speechSynthesis.getVoices() || [];
+            if (mode === 'doom') {
+              utter.pitch = 0.25;
+              utter.rate = 0.82;
+              utter.volume = 1.0;
+              const deep = voices.find(v => /male|daniel|david|uk|en-gb/i.test(v.name));
+              if (deep) utter.voice = deep;
+            } else {
+              utter.pitch = 1.28;
+              utter.rate = 0.98;
+              utter.volume = 1.0;
+              const asian = voices.find(v => /fil|tagalog|ph|asia|japanese|korean|chinese|en-sg|en-in/i.test(v.lang + ' ' + v.name));
+              if (asian) utter.voice = asian;
+            }
+            window.speechSynthesis.speak(utter);
+          } catch (e) {
+            // Safe caption fallback
+          }
+        }
+      };
+
+      // =========================================================================
+      // 2. GAME STATE, STATS, INVENTORY, SKILLS & QUESTS
+      // =========================================================================
+      const state = {
+        started: false,
+        ended: false,
+        firstPerson: false,
+        showMap: true,
+        pausedForPanel: false,
+        time: 0,
+        hitstop: 0,
+        comboStep: 0,
+        lastAttackTime: 0,
+        lastSkillTime: 0,
+        lastStepTime: 0,
+        floodLevel: 18, // 0..100
+        saplingsPlanted: 0,
+        scrollsRecycled: 0,
+        constructsDefeated: 0,
+        activeDialogueNPC: null,
+        player: {
+          x: -14,
+          y: 0,
+          z: 6,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          yaw: 0,
+          grounded: true,
+          hp: 150,
+          maxHp: 150,
+          stamina: 100,
+          maxStamina: 100,
+          mana: 100,
+          maxMana: 100,
+          xp: 0,
+          xpToNext: 100,
+          level: 1,
+          skillPoints: 1,
+          attackCooldown: 0,
+          invulnTimer: 0,
+          attackAnim: 0,
+          hurtAnim: 0,
+          shieldActive: 0
+        },
+        equipment: {
+          weapon: 'Wisdom Staff',
+          relic: 'Hydrogen Dewdrop'
+        },
+        inventory: [
+          { id: 'tonic', name: 'Herbal Tonic', type: 'consumable', qty: 3, desc: 'Restores 55 HP.' },
+          { id: 'seed', name: 'Wisdom Sapling Seed', type: 'quest', qty: 5, desc: 'Plant near glowing shrines to absorb floodwaters.' },
+          { id: 'scroll', name: 'Recycled Paper Scroll', type: 'quest', qty: 5, desc: 'Purifies Buenaventure paper waste.' },
+          { id: 'staff', name: 'Wisdom Staff', type: 'weapon', qty: 1, atk: 24, desc: 'Channels Chemistree hydro-resonance.' },
+          { id: 'axe', name: 'Mangrove Cleaver', type: 'weapon', qty: 1, atk: 34, desc: 'Heavy strike weapon (+10 ATK).' }
+        ],
+        skills: {
+          rootAnchor: false,   // Reduces flood rise & boosts root absorption
+          canopyAegis: false,  // Grants periodic shield & +35 Max HP
+          hydroHarmony: false, // Faster mana regen & wider Root Pulse
+          monsoonMastery: false // +35% combo & boss damage
+        },
+        quests: [
+          { id: 'main', title: 'Survive the Convergence Monsoon', desc: 'Keep Flood < 100% and defeat Milton, Archon of Pride.', done: false },
+          { id: 'saplings', title: 'Plant 5 Wisdom Saplings', desc: 'Press [E] near shrines or lawn plots.', done: false },
+          { id: 'scrolls', title: 'Recycle 5 Paper Scrolls', desc: 'Collect & recycle glowing paper piles.', done: false },
+          { id: 'constructs', title: 'Defeat 3 Pride Sentinels', desc: 'Eliminate deforestation constructs.', done: false }
+        ]
+      };
+
+      function getPlayerAttack() {
+        const eq = state.inventory.find(i => i.name === state.equipment.weapon);
+        let atk = (eq ? eq.atk : 20) + (state.player.level - 1) * 6;
+        if (state.skills.monsoonMastery) atk = Math.round(atk * 1.35);
+        return atk;
+      }
+
+      // =========================================================================
+      // 3. THREE.JS WORLD, TERRAIN & PROCEDURAL RIGGED HUMANOID BUILDER
+      // =========================================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x06161b);
+      scene.fog = new THREE.FogExp2(0x082026, 0.011);
+
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 260);
+
+      // Lighting
+      const hemiLight = new THREE.HemisphereLight(0x6ee7b7, 0x0f172a, 0.95);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xd1fae5, 1.35);
+      dirLight.position.set(35, 55, 25);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 1024;
+      dirLight.shadow.mapSize.height = 1024;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.PointLight(0x22d3ee, 1.6, 55);
+      rimLight.position.set(-14, 10, 6);
+      scene.add(rimLight);
+
+      // Terrain elevation function (River along x = 0, Chemistrical Lawn x < 0, Buenaventure x > 0)
+      function getTerrainHeight(x, z) {
+        const riverFactor = Math.exp(-(x * x) / 14);
+        const hill = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 2.4 + Math.cos(x * 0.04 + z * 0.05) * 1.3;
+        return Math.max(-2.2, hill * (1 - riverFactor * 0.85) - riverFactor * 2.3);
+      }
+
+      // Build Terrain Mesh
+      const terrainGeo = new THREE.PlaneGeometry(140, 140, 72, 72);
+      terrainGeo.rotateX(-Math.PI / 2);
+      const posAttr = terrainGeo.attributes.position;
+      const colors = [];
+      const colLawn = new THREE.Color(0x0d5c46);
+      const colRiver = new THREE.Color(0x083344);
+      const colPride = new THREE.Color(0x4c1d24);
+      const tempCol = new THREE.Color();
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        const y = getTerrainHeight(x, z);
+        posAttr.setY(i, y);
+
+        const blend = THREE.MathUtils.clamp((x + 22) / 44, 0, 1);
+        tempCol.copy(colLawn).lerp(colPride, blend);
+        const riverMask = Math.exp(-(x * x) / 14);
+        tempCol.lerp(colRiver, riverMask * 0.85);
+        colors.push(tempCol.r, tempCol.g, tempCol.b);
+      }
+      terrainGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      terrainGeo.computeVertexNormals();
+
+      const terrainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.85,
+        metalness: 0.08
+      });
+      const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+      terrainMesh.receiveShadow = true;
+      scene.add(terrainMesh);
+
+      // Rising Monsoon Tidal Wave Plane
+      const waterGeo = new THREE.PlaneGeometry(160, 160, 24, 24);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x06b6d4,
+        emissive: 0x083344,
+        transparent: true,
+        opacity: 0.62,
+        roughness: 0.15,
+        metalness: 0.45
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.position.y = -1.2;
+      scene.add(waterMesh);
+
+      // Procedural Trees (Chemistrical Lawn has lush Chemistrees; Buenaventure has stumps/paper piles)
+      const trees = [];
+      function createTree(x, z, scale = 1, isWisdom = true) {
+        const g = new THREE.Group();
+        const y = getTerrainHeight(x, z);
+        g.position.set(x, y, z);
+
+        const trunkMat = new THREE.MeshStandardMaterial({ color: isWisdom ? 0x3f2e21 : 0x57534e, roughness: 0.9 });
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * scale, 0.46 * scale, 3.2 * scale, 8), trunkMat);
+        trunk.position.y = 1.6 * scale;
+        trunk.castShadow = true;
+        g.add(trunk);
+
+        if (isWisdom) {
+          const leafMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x064e3b,
+            emissiveIntensity: 0.45,
+            roughness: 0.55
+          });
+          const crown1 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.9 * scale, 1), leafMat);
+          crown1.position.y = 4.0 * scale;
+          crown1.castShadow = true;
+          g.add(crown1);
+
+          const crown2 = new THREE.Mesh(new THREE.IcosahedronGeometry(1.3 * scale, 1), leafMat);
+          crown2.position.set(0.8 * scale, 4.9 * scale, 0.4 * scale);
+          g.add(crown2);
+        }
+        scene.add(g);
+        trees.push({ group: g, x, z, isWisdom });
+      }
+
+      for (let i = 0; i < 26; i++) {
+        const angle = (i / 26) * Math.PI * 2;
+        const dist = 10 + (i % 4) * 7.5;
+        const x = -Math.abs(Math.cos(angle) * dist) - 4;
+        const z = Math.sin(angle) * dist;
+        createTree(x, z, 0.85 + (i % 3) * 0.3, true);
+      }
+      for (let i = 0; i < 10; i++) {
+        createTree(12 + (i % 3) * 7, -24 + i * 5.2, 0.7, false);
+      }
+
+      // Shrines & Collectible Paper Scrolls
+      const shrines = [];
+      const shrineCoords = [
+        [-10, 12], [-20, -8], [-6, -18], [-22, 18], [4, 2]
+      ];
+      shrineCoords.forEach(([x, z], idx) => {
+        const y = getTerrainHeight(x, z);
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.75, 0),
+          new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.9 })
+        );
+        crystal.position.set(x, y + 1.4, z);
+        scene.add(crystal);
+        shrines.push({ id: idx, x, z, mesh: crystal, planted: false });
+      });
+
+      const scrolls = [];
+      const scrollCoords = [
+        [10, 10], [16, -6], [8, -16], [22, 14], [14, 22], [24, -14], [6, 18]
+      ];
+      scrollCoords.forEach(([x, z], idx) => {
+        const y = getTerrainHeight(x, z);
+        const mesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.22, 1.1, 8),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xca8a04, emissiveIntensity: 0.5 })
+        );
+        mesh.rotation.z = Math.PI / 2;
+        mesh.position.set(x, y + 0.65, z);
+        scene.add(mesh);
+        scrolls.push({ id: idx, x, z, mesh, collected: false });
+      });
+
+      // Realistic Articulated Rig Builder (8 requested anatomical subsystems)
+      function createRiggedCharacter(options) {
+        const {
+          skinColor = 0xf1c27d,
+          suitColor = 0x047857,
+          accentColor = 0x22d3ee,
+          scale = 1,
+          isBoss = false,
+          weaponType = 'staff'
+        } = options;
+
+        const root = new THREE.Group();
+        root.scale.setScalar(scale);
+
+        const skinMat = new THREE.MeshStandardMaterial({
+          color: skinColor,
+          emissive: accentColor,
+          emissiveIntensity: 0.08, // SSS-inspired rim tint
+          roughness: 0.55
+        });
+        const suitMat = new THREE.MeshStandardMaterial({
+          color: suitColor,
+          roughness: 0.45,
+          metalness: 0.25
+        });
+        const twistMat = new THREE.MeshStandardMaterial({
+          color: accentColor,
+          emissive: accentColor,
+          emissiveIntensity: 0.35,
+          roughness: 0.3
+        });
+
+        // 3. Pelvis / Hips (Root bone)
+        const hips = new THREE.Group();
+        hips.position.y = 1.05;
+        root.add(hips);
+        const pelvisMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.3), suitMat);
+        hips.add(pelvisMesh);
+
+        // 2. Thorax, Ribcage & Abdomen (Spine -> Chest -> UpperChest)
+        const spine = new THREE.Group();
+        spine.position.y = 0.14;
+        hips.add(spine);
+        const chest = new THREE.Group();
+        chest.position.y = 0.26;
+        spine.add(chest);
+        const chestMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.48, 0.34), suitMat);
+        chestMesh.castShadow = true;
+        chest.add(chestMesh);
+
+        const upperChest = new THREE.Group();
+        upperChest.position.y = 0.24;
+        chest.add(upperChest);
+
+        // 1. Neck, Clavicles & Head/Jaw/Eyes
+        const neck = new THREE.Group();
+        neck.position.y = 0.06;
+        upperChest.add(neck);
+        const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.18, 8), skinMat);
+        neck.add(neckMesh);
+
+        const head = new THREE.Group();
+        head.position.y = 0.24;
+        neck.add(head);
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14), skinMat);
+        cranium.castShadow = true;
+        head.add(cranium);
+
+        // Jaw bone & SSS nose/chin
+        const jaw = new THREE.Group();
+        jaw.position.set(0, -0.09, 0.04);
+        head.add(jaw);
+        const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.22), skinMat);
+        jaw.add(jawMesh);
+
+        // Eyes
+        const eyeMat = new THREE.MeshBasicMaterial({ color: isBoss ? 0xf43f5e : 0x67e8f9 });
+        const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), eyeMat);
+        leftEye.position.set(-0.085, 0.04, 0.21);
+        const rightEye = leftEye.clone();
+        rightEye.position.x = 0.085;
+        head.add(leftEye, rightEye);
+
+        // Clavicles (Auto-Lift)
+        const leftClavicle = new THREE.Group();
+        leftClavicle.position.set(-0.16, 0.03, 0);
+        upperChest.add(leftClavicle);
+        const rightClavicle = new THREE.Group();
+        rightClavicle.position.set(0.16, 0.03, 0);
+        upperChest.add(rightClavicle);
+
+        // 4 & 5. Arms + Twist Bones + Hands & Phalanges
+        function buildArm(clavicle, side) {
+          const upperArm = new THREE.Group();
+          upperArm.position.set(side * 0.18, -0.04, 0);
+          clavicle.add(upperArm);
+          const uaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, 0.36, 8), suitMat);
+          uaMesh.position.y = -0.18;
+          uaMesh.castShadow = true;
+          upperArm.add(uaMesh);
+
+          const upperArmTwist = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.015, 6, 12), twistMat);
+          upperArmTwist.rotation.x = Math.PI / 2;
+          upperArmTwist.position.y = -0.26;
+          upperArm.add(upperArmTwist);
+
+          const lowerArm = new THREE.Group();
+          lowerArm.position.y = -0.36;
+          upperArm.add(lowerArm);
+          const laMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.32, 8), skinMat);
+          laMesh.position.y = -0.16;
+          lowerArm.add(laMesh);
+
+          const forearmTwist = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.012, 6, 12), twistMat);
+          forearmTwist.rotation.x = Math.PI / 2;
+          forearmTwist.position.y = -0.24;
+          lowerArm.add(forearmTwist);
+
+          const hand = new THREE.Group();
+          hand.position.y = -0.34;
+          lowerArm.add(hand);
+          const handMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, 0.08), skinMat);
+          hand.add(handMesh);
+
+          // 3 finger phalange clusters per hand
+          for (let f = -1; f <= 1; f++) {
+            const finger = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.09, 0.025), skinMat);
+            finger.position.set(f * 0.032, -0.09, 0.02);
+            hand.add(finger);
+          }
+          return { upperArm, lowerArm, hand };
+        }
+
+        const leftArm = buildArm(leftClavicle, -1);
+        const rightArm = buildArm(rightClavicle, 1);
+
+        // Weapon attached to Right Hand
+        if (weaponType === 'staff') {
+          const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.2, 8), new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.5 }));
+          staff.rotation.x = Math.PI / 2;
+          staff.position.set(0, -0.04, 0.65);
+          rightArm.hand.add(staff);
+        } else {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.25, 1.45), new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x9f1239, emissiveIntensity: 0.7, metalness: 0.8 }));
+          blade.position.set(0, -0.02, 0.65);
+          rightArm.hand.add(blade);
+        }
+
+        // 6 & 7. Legs + Knee Pole Hinge + Foot/Toes
+        function buildLeg(side) {
+          const upperLeg = new THREE.Group();
+          upperLeg.position.set(side * 0.14, -0.1, 0);
+          hips.add(upperLeg);
+          const ulMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.46, 8), suitMat);
+          ulMesh.position.y = -0.23;
+          ulMesh.castShadow = true;
+          upperLeg.add(ulMesh);
+
+          const lowerLeg = new THREE.Group();
+          lowerLeg.position.y = -0.46;
+          upperLeg.add(lowerLeg);
+          const llMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.44, 8), skinMat);
+          llMesh.position.y = -0.22;
+          lowerLeg.add(llMesh);
+
+          const foot = new THREE.Group();
+          foot.position.y = -0.45;
+          lowerLeg.add(foot);
+          const footMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.28), suitMat);
+          footMesh.position.set(0, 0, 0.06);
+          foot.add(footMesh);
+
+          return { upperLeg, lowerLeg, foot };
+        }
+
+        const leftLeg = buildLeg(-1);
+        const rightLeg = buildLeg(1);
+
+        // Shield aura mesh (for Canopy Aegis / Root Pulse)
+        const auraGeo = new THREE.SphereGeometry(1.45, 16, 16);
+        const auraMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.0, wireframe: true });
+        const aura = new THREE.Mesh(auraGeo, auraMat);
+        aura.position.y = 1.1;
+        root.add(aura);
+
+        return {
+          root, hips, spine, chest, upperChest, neck, head, jaw,
+          leftClavicle, rightClavicle, leftArm, rightArm, leftLeg, rightLeg, aura
+        };
+      }
+
+      // Protagonist: Archborne
+      const playerRig = createRiggedCharacter({
+        skinColor: 0xeac086,
+        suitColor: 0x065f46,
+        accentColor: 0x34d399,
+        scale: 1.0,
+        weaponType: 'staff'
+      });
+      scene.add(playerRig.root);
+
+      // Boss: Milton, Archon of Pride
+      const boss = {
+        active: true,
+        name: 'Milton, Archon of Pride',
+        x: 18,
+        z: -4,
+        hp: 420,
+        maxHp: 420,
+        attackTimer: 2.2,
+        phase: 1,
+        alive: true,
+        rig: createRiggedCharacter({
+          skinColor: 0xd1b399,
+          suitColor: 0x881337,
+          accentColor: 0xf43f5e,
+          scale: 1.55,
+          isBoss: true,
+          weaponType: 'axe'
+        })
+      };
+      scene.add(boss.rig.root);
+
+      // Enemies: Pride Sentinels / Deforestation Drones
+      const enemies = [];
+      for (let i = 0; i < 5; i++) {
+        const x = 7 + (i % 3) * 6.5;
+        const z = -18 + i * 9;
+        const rig = createRiggedCharacter({
+          skinColor: 0x9ca3af,
+          suitColor: 0x4c1d95,
+          accentColor: 0xfb7185,
+          scale: 0.95,
+          isBoss: true,
+          weaponType: 'axe'
+        });
+        scene.add(rig.root);
+        enemies.push({
+          id: i,
+          name: 'Pride Sentinel',
+          x,
+          z,
+          hp: 80,
+          maxHp: 80,
+          attackTimer: 1.6 + i * 0.4,
+          alive: true,
+          rig
+        });
+      }
+
+      // NPCs
+      const npcs = [
+        {
+          id: 'elder',
+          name: 'Elder Mangrove',
+          role: 'Keeper of the Chemistree',
+          persona: 'asian',
+          x: -11,
+          z: 10,
+          lines: [
+            'Welcome, Archborne. Hydrogen is water and Wisdom is the tree. Plant 5 saplings near the glowing shrines so the monsoon cannot drown our faith.',
+            'Milton and Buenaventure cut every forest for prideful papers. Show them that patience and recycling save lives.'
+          ],
+          mesh: null
+        },
+        {
+          id: 'spirit',
+          name: 'Spirit of the Tree of Wisdom',
+          role: 'Ancient Canopy',
+          persona: 'asian',
+          x: -18,
+          z: -6,
+          lines: [
+            'Breathe with the three spine segments, feel the earth through your Foot IK roots, and unleash Root Pulse [Q] when sentinels gather.'
+          ],
+          mesh: null
+        },
+        {
+          id: 'milton_npc',
+          name: 'Milton (Projection)',
+          role: 'Archon of Pride',
+          persona: 'doom',
+          x: 12,
+          z: 2,
+          lines: [
+            'Foolish Archborne! My stacks of paper and steel constructs command the storm! You cannot stop the tide of pride!'
+          ],
+          mesh: null
+        }
+      ];
+
+      npcs.forEach(npc => {
+        const y = getTerrainHeight(npc.x, npc.z);
+        const beacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 0.75, 2.5, 10),
+          new THREE.MeshStandardMaterial({
+            color: npc.persona === 'doom' ? 0xf43f5e : 0xfbbf24,
+            emissive: npc.persona === 'doom' ? 0x881337 : 0x92400e,
+            emissiveIntensity: 0.7,
+            transparent: true,
+            opacity: 0.85
+          })
+        );
+        beacon.position.set(npc.x, y + 1.25, npc.z);
+        scene.add(beacon);
+        npc.mesh = beacon;
+      });
+
+      // =========================================================================
+      // 4. INPUT, CAMERA & COMBAT MECHANICS
+      // =========================================================================
+      const keys = {};
+      let camYaw = 0;
+      let camPitch = 0.35;
+      let isDragging = false;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+
+      window.addEventListener('keydown', e => {
+        const code = e.code;
+        keys[code] = true;
+        if (!state.started || state.ended) return;
+
+        if (code === 'KeyV') toggleCameraView();
+        if (code === 'KeyM') {
+          state.showMap = !state.showMap;
+          document.getElementById('minimap-wrap').classList.toggle('hidden', !state.showMap);
+        }
+        if (code === 'KeyE') interactAction();
+        if (code === 'KeyF') performAttack();
+        if (code === 'KeyQ') performRootPulse();
+        if (code === 'Digit1') useHerbalTonic();
+      });
+
+      window.addEventListener('keyup', e => {
+        keys[e.code] = false;
+      });
+
+      canvas.addEventListener('pointerdown', e => {
+        if (!state.started || state.ended) return;
+        isDragging = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        if (e.button === 0) {
+          performAttack();
+        }
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        camYaw -= dx * 0.0065;
+        camPitch = THREE.MathUtils.clamp(camPitch + dy * 0.005, -0.15, 1.15);
+      });
+
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+
+      function toggleCameraView() {
+        state.firstPerson = !state.firstPerson;
+        document.getElementById('hud-view-badge').textContent = state.firstPerson ? '1ST PERSON' : '3RD PERSON';
+      }
+
+      function spawnDamagePopup(worldPos, text, color = '#34d399') {
+        const v = worldPos.clone().project(camera);
+        if (v.z > 1) return;
+        const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+        const el = document.createElement('div');
+        el.className = 'floating-dmg';
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.color = color;
+        el.textContent = text;
+        document.getElementById('damage-layer').appendChild(el);
+        setTimeout(() => el.remove(), 950);
+      }
+
+      function performAttack() {
+        const p = state.player;
+        if (p.attackCooldown > 0 || p.stamina < 12) return;
+        p.stamina -= 12;
+        p.attackCooldown = 0.36;
+        p.attackAnim = 1.0;
+        state.comboStep = (state.comboStep + 1) % 3;
+        AudioEngine.sfxSwing();
+
+        const dmg = Math.round(getPlayerAttack() * (state.comboStep === 2 ? 1.45 : 1.0));
+        const reach = 5.2;
+        let hitAny = false;
+
+        // Check Sentinels
+        enemies.forEach(en => {
+          if (!en.alive) return;
+          const d = Math.hypot(en.x - p.x, en.z - p.z);
+          if (d <= reach) {
+            en.hp -= dmg;
+            hitAny = true;
+            spawnDamagePopup(new THREE.Vector3(en.x, getTerrainHeight(en.x, en.z) + 2.2, en.z), `-${dmg}`, '#fbbf24');
+            if (en.hp <= 0) {
+              en.alive = false;
+              en.rig.root.visible = false;
+              state.constructsDefeated++;
+              grantXP(45);
+              checkQuests();
+            }
+          }
+        });
+
+        // Check Boss Milton
+        if (boss.alive) {
+          const d = Math.hypot(boss.x - p.x, boss.z - p.z);
+          if (d <= reach + 1.4) {
+            boss.hp -= dmg;
+            hitAny = true;
+            spawnDamagePopup(new THREE.Vector3(boss.x, getTerrainHeight(boss.x, boss.z) + 3.2, boss.z), `-${dmg}`, '#f43f5e');
+            if (boss.hp <= boss.maxHp * 0.5 && boss.phase === 1) {
+              boss.phase = 2;
+              AudioEngine.speak('Impossible! My pride shields are fracturing, but the monsoon obeys me!', 'doom');
+            }
+            if (boss.hp <= 0) {
+              boss.alive = false;
+              boss.rig.root.visible = false;
+              grantXP(220);
+              checkQuests();
+              endGame(true, 'You defeated Milton, Archon of Pride, and restored the Chemistree of Buenaventure!');
+            }
+          }
+        }
+
+        if (hitAny) {
+          AudioEngine.sfxHit(state.comboStep === 2);
+          state.hitstop = 0.04;
+        }
+      }
+
+      function performRootPulse() {
+        const p = state.player;
+        const cost = state.skills.hydroHarmony ? 24 : 35;
+        if (p.mana < cost) return;
+        p.mana -= cost;
+        p.shieldActive = 5.0;
+        AudioEngine.sfxSkill();
+
+        const radius = state.skills.hydroHarmony ? 11.5 : 8.5;
+        const dmg = Math.round(getPlayerAttack() * 1.6);
+
+        enemies.forEach(en => {
+          if (!en.alive) return;
+          if (Math.hypot(en.x - p.x, en.z - p.z) <= radius) {
+            en.hp -= dmg;
+            spawnDamagePopup(new THREE.Vector3(en.x, getTerrainHeight(en.x, en.z) + 2.2, en.z), `-${dmg} PULSE`, '#22d3ee');
+            if (en.hp <= 0) {
+              en.alive = false;
+              en.rig.root.visible = false;
+              state.constructsDefeated++;
+              grantXP(45);
+              checkQuests();
+            }
+          }
+        });
+
+        if (boss.alive && Math.hypot(boss.x - p.x, boss.z - p.z) <= radius + 1.5) {
+          boss.hp -= Math.round(dmg * 0.8);
+          spawnDamagePopup(new THREE.Vector3(boss.x, getTerrainHeight(boss.x, boss.z) + 3.2, boss.z), `-${Math.round(dmg * 0.8)}`, '#22d3ee');
+        }
+
+        state.floodLevel = Math.max(0, state.floodLevel - 7);
+      }
+
+      function interactAction() {
+        const p = state.player;
+        // 1. Check NPCs
+        for (const npc of npcs) {
+          if (Math.hypot(npc.x - p.x, npc.z - p.z) < 4.5) {
+            openDialogue(npc);
+            return;
+          }
+        }
+        // 2. Check Shrines (Plant Wisdom Sapling)
+        const seedItem = state.inventory.find(i => i.id === 'seed');
+        for (const sh of shrines) {
+          if (!sh.planted && Math.hypot(sh.x - p.x, sh.z - p.z) < 4.2 && seedItem && seedItem.qty > 0) {
+            sh.planted = true;
+            seedItem.qty--;
+            state.saplingsPlanted++;
+            sh.mesh.material.color.setHex(0x34d399);
+            createTree(sh.x, sh.z, 1.15, true);
+            state.floodLevel = Math.max(0, state.floodLevel - 9);
+            AudioEngine.sfxPlant();
+            grantXP(35);
+            checkQuests();
+            spawnDamagePopup(new THREE.Vector3(sh.x, getTerrainHeight(sh.x, sh.z) + 2.5, sh.z), '+SAPLING', '#34d399');
+            return;
+          }
+        }
+        // 3. Check Scrolls
+        const scrollItem = state.inventory.find(i => i.id === 'scroll');
+        for (const sc of scrolls) {
+          if (!sc.collected && Math.hypot(sc.x - p.x, sc.z - p.z) < 4.2) {
+            sc.collected = true;
+            sc.mesh.visible = false;
+            if (scrollItem) scrollItem.qty++;
+            state.scrollsRecycled++;
+            state.floodLevel = Math.max(0, state.floodLevel - 4);
+            AudioEngine.sfxPlant();
+            grantXP(20);
+            checkQuests();
+            spawnDamagePopup(new THREE.Vector3(sc.x, getTerrainHeight(sc.x, sc.z) + 2.0, sc.z), '+RECYCLED', '#fde047');
+            return;
+          }
+        }
+      }
+
+      function useHerbalTonic() {
+        const tonic = state.inventory.find(i => i.id === 'tonic');
+        if (!tonic || tonic.qty <= 0 || state.player.hp >= state.player.maxHp) return;
+        tonic.qty--;
+        state.player.hp = Math.min(state.player.maxHp, state.player.hp + 55);
+        AudioEngine.sfxPlant();
+        spawnDamagePopup(new THREE.Vector3(state.player.x, state.player.y + 2.3, state.player.z), '+55 HP', '#4ade80');
+      }
+
+      function grantXP(amount) {
+        const p = state.player;
+        p.xp += amount;
+        while (p.xp >= p.xpToNext) {
+          p.xp -= p.xpToNext;
+          p.level++;
+          p.xpToNext = Math.round(p.xpToNext * 1.35);
+          p.skillPoints++;
+          p.maxHp += 20;
+          p.hp = p.maxHp;
+          p.maxMana += 15;
+          p.mana = p.maxMana;
+          AudioEngine.sfxLevelUp();
+          spawnDamagePopup(new THREE.Vector3(p.x, p.y + 2.8, p.z), `LEVEL ${p.level}!`, '#fde047');
+        }
+      }
+
+      function checkQuests() {
+        state.quests[1].done = state.saplingsPlanted >= 5;
+        state.quests[2].done = state.scrollsRecycled >= 5;
+        state.quests[3].done = state.constructsDefeated >= 3;
+        state.quests[0].done = !boss.alive;
+      }
+
+      function openDialogue(npc) {
+        state.activeDialogueNPC = npc;
+        const line = npc.lines[state.saplingsPlanted % npc.lines.length];
+        document.getElementById('dialogue-speaker').textContent = npc.name;
+        document.getElementById('dialogue-voice-tag').textContent =
+          npc.persona === 'doom' ? 'Dr. Doom Villain Voice' : 'Asian Guardian Voice';
+        document.getElementById('dialogue-text').textContent = line;
+        document.getElementById('dialogue-modal').classList.remove('hidden');
+        AudioEngine.speak(line, npc.persona);
+      }
+
+      function endGame(victory, summary) {
+        state.ended = true;
+        document.getElementById('end-title').textContent = victory ? 'Victory: The Chemistree Lives!' : 'Flooded by Pride';
+        document.getElementById('end-summary').textContent = summary;
+        document.getElementById('end-modal').classList.remove('hidden');
+        document.getElementById('end-modal').classList.add('flex');
+      }
+
+      // =========================================================================
+      // 5. RIG ANIMATION & WORLD LOOP
+      // =========================================================================
+      function animateRig(rig, speed, t, attackAmt, hurtAmt, shieldAmt) {
+        const walk = Math.min(speed / 6, 1);
+        const phase = t * 8.5;
+
+        // 3. Spine breathing & lean
+        rig.spine.rotation.x = Math.sin(t * 2.6) * 0.04 + walk * 0.12;
+        rig.chest.rotation.y = Math.sin(phase) * 0.08 * walk;
+
+        // 1. Clavicle Auto-Lift & Head/Jaw
+        const lift = attackAmt * 0.45;
+        rig.leftClavicle.rotation.z = lift * 0.5;
+        rig.rightClavicle.rotation.z = -lift * 0.65;
+        rig.jaw.rotation.x = Math.max(0, Math.sin(t * 5) * 0.12);
+        rig.head.rotation.x = hurtAmt * -0.35;
+
+        // 4. Arms + Twist
+        rig.leftArm.upperArm.rotation.x = Math.sin(phase + Math.PI) * 0.65 * walk;
+        rig.rightArm.upperArm.rotation.x = Math.sin(phase) * 0.65 * walk - attackAmt * 1.45;
+        rig.rightArm.lowerArm.rotation.x = -attackAmt * 0.85;
+
+        // 6 & 7. Legs with Knee Hinge Limit
+        rig.leftLeg.upperLeg.rotation.x = Math.sin(phase) * 0.72 * walk;
+        rig.leftLeg.lowerLeg.rotation.x = Math.max(-1.2, -Math.abs(Math.cos(phase)) * 0.65 * walk);
+        rig.rightLeg.upperLeg.rotation.x = Math.sin(phase + Math.PI) * 0.72 * walk;
+        rig.rightLeg.lowerLeg.rotation.x = Math.max(-1.2, -Math.abs(Math.cos(phase + Math.PI)) * 0.65 * walk);
+
+        rig.aura.rotation.y = t * 2.2;
+        rig.aura.material.opacity = shieldAmt > 0 ? 0.36 : 0;
+      }
+
+      const minimapCtx = document.getElementById('minimap-canvas').getContext('2d');
+      function drawMinimap() {
+        if (!state.showMap) return;
+        const w = 156, h = 156;
+        minimapCtx.clearRect(0, 0, w, h);
+
+        // River center line
+        minimapCtx.fillStyle = 'rgba(34,211,238,0.28)';
+        minimapCtx.fillRect(w / 2 - 7, 0, 14, h);
+
+        const toMap = (x, z) => [
+          THREE.MathUtils.clamp((x + 36) / 72 * w, 4, w - 4),
+          THREE.MathUtils.clamp((z + 36) / 72 * h, 4, h - 4)
+        ];
+
+        // Shrines
+        shrines.forEach(s => {
+          const [mx, mz] = toMap(s.x, s.z);
+          minimapCtx.fillStyle = s.planted ? '#34d399' : '#22d3ee';
+          minimapCtx.beginPath();
+          minimapCtx.arc(mx, mz, 3, 0, Math.PI * 2);
+          minimapCtx.fill();
+        });
+
+        // Enemies
+        enemies.forEach(e => {
+          if (!e.alive) return;
+          const [mx, mz] = toMap(e.x, e.z);
+          minimapCtx.fillStyle = '#fb7185';
+          minimapCtx.fillRect(mx - 2.5, mz - 2.5, 5, 5);
+        });
+
+        // Boss
+        if (boss.alive) {
+          const [bx, bz] = toMap(boss.x, boss.z);
+          minimapCtx.fillStyle = '#f43f5e';
+          minimapCtx.beginPath();
+          minimapCtx.arc(bx, bz, 5.5, 0, Math.PI * 2);
+          minimapCtx.fill();
+        }
+
+        // Player
+        const [px, pz] = toMap(state.player.x, state.player.z);
+        minimapCtx.fillStyle = '#fef08a';
+        minimapCtx.beginPath();
+        minimapCtx.arc(px, pz, 4.5, 0, Math.PI * 2);
+        minimapCtx.fill();
+      }
+
+      let lastFrame = performance.now();
+      function loop(now) {
+        requestAnimationFrame(loop);
+        const rawDt = Math.min((now - lastFrame) / 1000, 0.05);
+        lastFrame = now;
+
+        if (!state.started || state.ended) {
+          renderer.render(scene, camera);
+          return;
+        }
+
+        if (state.hitstop > 0) {
+          state.hitstop -= rawDt;
+          renderer.render(scene, camera);
+          return;
+        }
+
+        state.time += rawDt;
+        const p = state.player;
+
+        // Movement input
+        let moveF = 0, moveR = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) moveF += 1;
+        if (keys['KeyS'] || keys['ArrowDown']) moveF -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) moveR += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) moveR -= 1;
+
+        const len = Math.hypot(moveF, moveR);
+        if (len > 0) {
+          moveF /= len;
+          moveR /= len;
+        }
+
+        const speed = 9.2;
+        const forwardX = -Math.sin(camYaw);
+        const forwardZ = -Math.cos(camYaw);
+        const rightX = Math.cos(camYaw);
+        const rightZ = -Math.sin(camYaw);
+
+        p.vx = (forwardX * moveF + rightX * moveR) * speed;
+        p.vz = (forwardZ * moveF + rightZ * moveR) * speed;
+
+        if (keys['Space'] && p.grounded) {
+          p.vy = 9.5;
+          p.grounded = false;
+        }
+
+        p.vy -= 22 * rawDt;
+        p.x = THREE.MathUtils.clamp(p.x + p.vx * rawDt, -34, 34);
+        p.z = THREE.MathUtils.clamp(p.z + p.vz * rawDt, -34, 34);
+        p.y += p.vy * rawDt;
+
+        const groundY = getTerrainHeight(p.x, p.z);
+        if (p.y <= groundY) {
+          p.y = groundY;
+          p.vy = 0;
+          p.grounded = true;
+        }
+
+        const horizSpeed = Math.hypot(p.vx, p.vz);
+        if (horizSpeed > 0.5) {
+          p.yaw = Math.atan2(p.vx, p.vz);
+          if (p.grounded && state.time - state.lastStepTime > 0.34) {
+            state.lastStepTime = state.time;
+            AudioEngine.sfxStep(p.y < -0.5);
+          }
+        }
+
+        // Regen & cooldowns
+        p.attackCooldown = Math.max(0, p.attackCooldown - rawDt);
+        p.attackAnim = Math.max(0, p.attackAnim - rawDt * 3.4);
+        p.hurtAnim = Math.max(0, p.hurtAnim - rawDt * 2.5);
+        p.shieldActive = Math.max(0, p.shieldActive - rawDt);
+        p.stamina = Math.min(p.maxStamina, p.stamina + 22 * rawDt);
+        p.mana = Math.min(p.maxMana, p.mana + (state.skills.hydroHarmony ? 15 : 9) * rawDt);
+
+        // Update player rig
+        playerRig.root.position.set(p.x, p.y, p.z);
+        playerRig.root.rotation.y = p.yaw;
+        animateRig(playerRig, horizSpeed, state.time, p.attackAnim, p.hurtAnim, p.shieldActive);
+
+        // Update enemies
+        enemies.forEach(en => {
+          if (!en.alive) return;
+          const dx = p.x - en.x;
+          const dz = p.z - en.z;
+          const dist = Math.hypot(dx, dz);
+          let enSpeed = 0;
+          if (dist < 20 && dist > 2.4) {
+            en.x += (dx / dist) * 3.4 * rawDt;
+            en.z += (dz / dist) * 3.4 * rawDt;
+            enSpeed = 3.4;
+          }
+          en.rig.root.position.set(en.x, getTerrainHeight(en.x, en.z), en.z);
+          en.rig.root.rotation.y = Math.atan2(dx, dz);
+          animateRig(en.rig, enSpeed, state.time + en.id, 0, 0, 0);
+
+          en.attackTimer -= rawDt;
+          if (dist <= 3.0 && en.attackTimer <= 0) {
+            en.attackTimer = 2.0;
+            const dmg = p.shieldActive > 0 ? 3 : 11;
+            p.hp = Math.max(0, p.hp - dmg);
+            p.hurtAnim = 1;
+            spawnDamagePopup(new THREE.Vector3(p.x, p.y + 2.2, p.z), `-${dmg}`, '#fb7185');
+          }
+        });
+
+        // Update Boss Milton
+        if (boss.alive) {
+          const dx = p.x - boss.x;
+          const dz = p.z - boss.z;
+          const dist = Math.hypot(dx, dz);
+          let bSpeed = 0;
+          if (dist < 26 && dist > 3.6) {
+            const spd = boss.phase === 2 ? 5.1 : 3.6;
+            boss.x += (dx / dist) * spd * rawDt;
+            boss.z += (dz / dist) * spd * rawDt;
+            bSpeed = spd;
+          }
+          boss.rig.root.position.set(boss.x, getTerrainHeight(boss.x, boss.z), boss.z);
+          boss.rig.root.rotation.y = Math.atan2(dx, dz);
+          animateRig(boss.rig, bSpeed, state.time, 0, 0, 0);
+
+          boss.attackTimer -= rawDt;
+          if (dist <= 4.6 && boss.attackTimer <= 0) {
+            boss.attackTimer = boss.phase === 2 ? 1.45 : 2.1;
+            const dmg = p.shieldActive > 0 ? 6 : (boss.phase === 2 ? 22 : 15);
+            p.hp = Math.max(0, p.hp - dmg);
+            p.hurtAnim = 1;
+            spawnDamagePopup(new THREE.Vector3(p.x, p.y + 2.5, p.z), `-${dmg}`, '#f43f5e');
+          }
+
+          document.getElementById('boss-hud').classList.toggle('hidden', dist > 28);
+          document.getElementById('boss-phase').textContent = boss.phase === 2 ? 'Phase II (Storm Rage)' : 'Phase I';
+          document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+        }
+
+        // Flood rising mechanic
+        const floodRate = state.skills.rootAnchor ? 0.45 : 1.05;
+        state.floodLevel = Math.min(100, state.floodLevel + floodRate * rawDt);
+        waterMesh.position.y = -2.2 + (state.floodLevel / 100) * 4.4;
+        waterMesh.rotation.y = state.time * 0.08;
+
+        if (p.hp <= 0) {
+          endGame(false, 'Archborne fell in battle. Regroup with Elder Mangrove and try again.');
+        } else if (state.floodLevel >= 100) {
+          endGame(false, 'The Monsoon Tidal Surge overwhelmed the valley. Plant more Wisdom Saplings next time!');
+        }
+
+        // Shrine & scroll spin
+        shrines.forEach(s => { s.mesh.rotation.y = state.time * 1.4; });
+        scrolls.forEach(s => { if (!s.collected) s.mesh.rotation.x = state.time * 1.8; });
+
+        // Camera positioning
+        if (state.firstPerson) {
+          camera.position.set(p.x, p.y + 1.72, p.z);
+          camera.lookAt(p.x - Math.sin(camYaw) * 10, p.y + 1.72 - Math.sin(camPitch) * 6, p.z - Math.cos(camYaw) * 10);
+        } else {
+          const dist = 10.5;
+          const cx = p.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
+          const cy = p.y + 2.2 + Math.sin(camPitch) * dist;
+          const cz = p.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
+          camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.14);
+          camera.lookAt(p.x, p.y + 1.5, p.z);
+        }
+
+        // Interaction prompt
+        let promptText = '';
+        for (const npc of npcs) if (Math.hypot(npc.x - p.x, npc.z - p.z) < 4.5) promptText = `Press [E] to talk with ${npc.name}`;
+        if (!promptText) {
+          for (const sh of shrines) if (!sh.planted && Math.hypot(sh.x - p.x, sh.z - p.z) < 4.2) promptText = 'Press [E] to plant Wisdom Sapling';
+        }
+        if (!promptText) {
+          for (const sc of scrolls) if (!sc.collected && Math.hypot(sc.x - p.x, sc.z - p.z) < 4.2) promptText = 'Press [E] to recycle Paper Scroll';
+        }
+        const promptEl = document.getElementById('interact-prompt');
+        promptEl.textContent = promptText;
+        promptEl.classList.toggle('hidden', !promptText);
+
+        // HUD updates
+        document.getElementById('hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+        document.getElementById('hp-bar').style.width = `${(p.hp / p.maxHp) * 100}%`;
+        document.getElementById('stamina-text').textContent = Math.round(p.stamina);
+        document.getElementById('stamina-bar').style.width = `${(p.stamina / p.maxStamina) * 100}%`;
+        document.getElementById('mana-text').textContent = Math.round(p.mana);
+        document.getElementById('mana-bar').style.width = `${(p.mana / p.maxMana) * 100}%`;
+        document.getElementById('flood-text').textContent = `${Math.round(state.floodLevel)}%`;
+        document.getElementById('flood-bar').style.width = `${state.floodLevel}%`;
+        document.getElementById('hud-player-title').textContent = `Archborne • Lv.${p.level} Wisdom Warden`;
+        document.getElementById('hud-zone-label').textContent =
+          p.x < -3 ? 'Zone: Chemistrical Lawn' : p.x > 3 ? 'Zone: Buenaventure Pride' : 'Zone: Convergence River';
+
+        drawMinimap();
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(loop);
+
+      // =========================================================================
+      // 6. COLLAPSIBLE PANELS (Quests, Inventory, Skills, Rig Lab, Audio)
+      // =========================================================================
+      let activePanel = null;
+      function renderPanel(name) {
+        activePanel = name;
+        const panel = document.getElementById('side-panel');
+        const title = document.getElementById('panel-title');
+        const content = document.getElementById('panel-content');
+        panel.classList.remove('hidden');
+        panel.classList.add('flex');
+
+        if (name === 'quests') {
+          title.textContent = 'Chronicle Quests';
+          content.innerHTML = state.quests.map(q => `
+            <div class="p-2.5 rounded-xl bg-black/40 border ${q.done ? 'border-emerald-400/50' : 'border-white/10'}">
+              <div class="font-bold ${q.done ? 'text-emerald-300' : 'text-amber-200'}">${q.done ? '✓ ' : '• '}${q.title}</div>
+              <div class="text-emerald-100/75 mt-0.5">${q.desc}</div>
+            </div>
+          `).join('') + `<div class="text-[11px] text-cyan-200/80">Saplings: ${state.saplingsPlanted}/5 • Scrolls: ${state.scrollsRecycled}/5 • Sentinels: ${state.constructsDefeated}/3</div>`;
+        } else if (name === 'inventory') {
+          title.textContent = 'Inventory & Equipment';
+          content.innerHTML = `
+            <div class="p-2 rounded-xl bg-emerald-950/50 border border-emerald-500/30 mb-2">
+              Equipped Weapon: <strong class="text-emerald-300">${state.equipment.weapon}</strong> (ATK ${getPlayerAttack()})
+            </div>
+            ${state.inventory.map(item => `
+              <div class="p-2.5 rounded-xl bg-black/40 border border-white/10 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-emerald-100">${item.name} <span class="text-cyan-300">x${item.qty}</span></div>
+                  <div class="text-[11px] text-emerald-200/70">${item.desc}</div>
+                </div>
+                ${item.type === 'weapon' ? `<button data-equip="${item.name}" class="equip-btn px-2.5 py-1 rounded bg-emerald-500/25 border border-emerald-400/40 font-bold cursor-pointer">Equip</button>` : ''}
+                ${item.id === 'tonic' ? `<button id="panel-use-tonic" class="px-2.5 py-1 rounded bg-lime-500/25 border border-lime-400/40 font-bold cursor-pointer">Use</button>` : ''}
+              </div>
+            `).join('')}`;
+
+          content.querySelectorAll('.equip-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.equipment.weapon = btn.dataset.equip;
+              renderPanel('inventory');
+            });
+          });
+          const useBtn = content.querySelector('#panel-use-tonic');
+          if (useBtn) useBtn.addEventListener('click', () => { useHerbalTonic(); renderPanel('inventory'); });
+        } else if (name === 'skills') {
+          title.textContent = `Chemistree Skill Tree (SP: ${state.player.skillPoints})`;
+          const nodes = [
+            ['rootAnchor', 'Root Anchor', 'Reduces flood rise rate by ~55%.'],
+            ['canopyAegis', 'Canopy Aegis', 'Grants +35 Max HP & stronger barrier.'],
+            ['hydroHarmony', 'Hydro-Harmony', 'Faster mana regen & wider Root Pulse.'],
+            ['monsoonMastery', 'Monsoon Mastery', '+35% strike & boss damage.']
+          ];
+          content.innerHTML = nodes.map(([k, n, d]) => {
+            const unlocked = state.skills[k];
+            return `
+              <div class="p-2.5 rounded-xl bg-black/40 border ${unlocked ? 'border-emerald-400/60' : 'border-white/10'} flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-emerald-200">${n}</div>
+                  <div class="text-[11px] text-emerald-100/70">${d}</div>
+                </div>
+                <button data-skill="${k}" ${unlocked || state.player.skillPoints <= 0 ? 'disabled' : ''} class="skill-btn px-2.5 py-1 rounded font-bold ${unlocked ? 'bg-emerald-500/30 text-emerald-200' : 'bg-cyan-500/25 hover:bg-cyan-500/40 cursor-pointer disabled:opacity-40'}">
+                  ${unlocked ? 'Active' : 'Unlock'}
+                </button>
+              </div>`;
+          }).join('');
+
+          content.querySelectorAll('.skill-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const key = btn.dataset.skill;
+              if (state.skills[key] || state.player.skillPoints <= 0) return;
+              state.skills[key] = true;
+              state.player.skillPoints--;
+              if (key === 'canopyAegis') {
+                state.player.maxHp += 35;
+                state.player.hp += 35;
+              }
+              AudioEngine.sfxLevelUp();
+              renderPanel('skills');
+            });
+          });
+        } else if (name === 'rig') {
+          title.textContent = 'Rig Architecture Inspector';
+          const parts = [
+            ['Head, Cranium & Facial Rig', 'Separate Jaw bone, 52-blendshape emotion mapping, eye tracking, and SSS rim tint on nose/ears.'],
+            ['1. Neck & Clavicles', 'Auto-Lift clavicles elevate shoulders naturally when raising arms or casting.'],
+            ['2. Thorax & Spine', '3-segment spine/chest breathing idle and velocity-based forward lean.'],
+            ['3. Pelvis / Hips', 'Root bone anchoring Center of Mass and ground alignment.'],
+            ['4. Arms + Twist Bones', 'UpperArmTwist & ForearmTwist prevent candy-wrapper wrist twisting.'],
+            ['5. Hands & 15 Phalanges', 'Articulated grip fingers for staffs, cleavers, and shrine rituals.'],
+            ['6. Thighs, Knees & Shins', 'Hinge joint limits prevent knee inversion during combat.'],
+            ['7. Ankles, Feet & Toes', 'Ground raycast elevation sampling with surface-specific footsteps SFX.']
+          ];
+          content.innerHTML = parts.map(([t, d]) => `
+            <div class="p-2.5 rounded-xl bg-cyan-950/35 border border-cyan-500/25">
+              <div class="font-bold text-cyan-200">${t}</div>
+              <div class="text-[11px] text-emerald-100/80 mt-0.5">${d}</div>
+            </div>
+          `).join('');
+        } else if (name === 'audio') {
+          title.textContent = 'AI Voice & Audio Settings';
+          content.innerHTML = `
+            <div class="space-y-2">
+              <button id="toggle-mute" class="w-full py-2 rounded-lg font-bold bg-white/10 hover:bg-white/20 cursor-pointer">
+                Audio Mute: ${AudioEngine.muted ? 'ON (Muted)' : 'OFF (Active)'}
+              </button>
+              <button id="toggle-music" class="w-full py-2 rounded-lg font-bold bg-white/10 hover:bg-white/20 cursor-pointer">
+                Hydro-Harmony Synth: ${AudioEngine.musicEnabled ? 'ON' : 'OFF'}
+              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="voice-asian" class="py-2 rounded-lg font-bold border ${AudioEngine.voiceProfile === 'asian' ? 'bg-emerald-500/30 border-emerald-400' : 'bg-black/40 border-white/15'} cursor-pointer">Asian Persona</button>
+                <button id="voice-doom" class="py-2 rounded-lg font-bold border ${AudioEngine.voiceProfile === 'doom' ? 'bg-rose-500/30 border-rose-400' : 'bg-black/40 border-white/15'} cursor-pointer">Dr. Doom Voice</button>
+              </div>
+              <button id="test-voice" class="w-full py-2 rounded-lg font-bold bg-cyan-500/25 border border-cyan-400/40 cursor-pointer">Test Voice Narration</button>
+            </div>`;
+
+          content.querySelector('#toggle-mute').onclick = () => { AudioEngine.setMuted(!AudioEngine.muted); renderPanel('audio'); };
+          content.querySelector('#toggle-music').onclick = () => { AudioEngine.musicEnabled = !AudioEngine.musicEnabled; renderPanel('audio'); };
+          content.querySelector('#voice-asian').onclick = () => { AudioEngine.voiceProfile = 'asian'; renderPanel('audio'); };
+          content.querySelector('#voice-doom').onclick = () => { AudioEngine.voiceProfile = 'doom'; renderPanel('audio'); };
+          content.querySelector('#test-voice').onclick = () => {
+            AudioEngine.speak(
+              AudioEngine.voiceProfile === 'doom'
+                ? 'I am Milton, Archon of Pride! Your roots cannot stop the storm!'
+                : 'Protect the Chemistree, Archborne. Wisdom and water heal the earth.',
+              AudioEngine.voiceProfile
+            );
+          };
+        }
+      }
+
+      document.querySelectorAll('.panel-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.panel;
+          const panel = document.getElementById('side-panel');
+          if (activePanel === target && !panel.classList.contains('hidden')) {
+            panel.classList.add('hidden');
+            panel.classList.remove('flex');
+          } else {
+            renderPanel(target);
+          }
+        });
+      });
+
+      document.getElementById('btn-close-panel').onclick = () => {
+        const panel = document.getElementById('side-panel');
+        panel.classList.add('hidden');
+        panel.classList.remove('flex');
+      };
+
+      document.getElementById('btn-close-dialogue').onclick = () => {
+        document.getElementById('dialogue-modal').classList.add('hidden');
+      };
+
+      document.getElementById('btn-replay-voice').onclick = () => {
+        if (state.activeDialogueNPC) {
+          AudioEngine.speak(document.getElementById('dialogue-text').textContent, state.activeDialogueNPC.persona);
+        }
+      };
+
+      document.getElementById('btn-start-game').onclick = () => {
+        AudioEngine.init();
+        AudioEngine.setMuted(false);
+        state.started = true;
+        document.getElementById('start-overlay').classList.add('hidden');
+        AudioEngine.speak('Welcome to The Chemistree. Defend Chemistrical Lawn and plant five wisdom saplings.', 'asian');
+      };
+
+      document.getElementById('btn-mute-start').onclick = () => {
+        AudioEngine.init();
+        AudioEngine.setMuted(true);
+        state.started = true;
+        document.getElementById('start-overlay').classList.add('hidden');
+      };
+
+      document.getElementById('btn-attack').onclick = performAttack;
+      document.getElementById('btn-skill').onclick = performRootPulse;
+      document.getElementById('btn-interact').onclick = interactAction;
+      document.getElementById('btn-view').onclick = toggleCameraView;
+      document.getElementById('btn-heal').onclick = useHerbalTonic;
+
+      document.getElementById('btn-restart').onclick = () => {
+        window.location.reload();
+      };
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    })();
+  </script>
+</body>
+</html>
